@@ -75,10 +75,10 @@ class AppThemeGreen {
       backgroundColor: Colors.white,
     ),
     //TabBar
-    tabBarTheme: const TabBarTheme(
-      labelColor: Colors.black,
-      unselectedLabelColor: Color(0xFFAFB8BF),
-    ),
+    // tabBarTheme: const TabBarTheme(
+    //   labelColor: Colors.black,
+    //   unselectedLabelColor: Color(0xFFAFB8BF),
+    // ),
     //Bounce wave color
     primarySwatch: const MaterialColor(
       0xFF545454,
@@ -137,12 +137,12 @@ class AppThemeGreen {
       backgroundColor: Color(0xFF1A1D1F),
     ),
     //TabBar
-    tabBarTheme: const TabBarTheme(
-      // labelColor: primaryColor,
-      // unselectedLabelColor: primaryColor.withOpacity(0.4)
-      labelColor: Colors.white,
-      unselectedLabelColor: Color(0xFF6F767E),
-    ),
+    // tabBarTheme: const TabBarTheme(
+    //   // labelColor: primaryColor,
+    //   // unselectedLabelColor: primaryColor.withOpacity(0.4)
+    //   labelColor: Colors.white,
+    //   unselectedLabelColor: Color(0xFF6F767E),
+    // ),
     //Bounce wave color
     primarySwatch: const MaterialColor(
       0xFF545454,
