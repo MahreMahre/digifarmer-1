@@ -19,6 +19,7 @@ void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await Firebase.initializeApp(
     options: DefaultFirebaseOptions.currentPlatform,
+    // appid: '1:349079125654:android:21d199b9b23b49b2474cb7',
   );
   runApp(const MyApp());
 }

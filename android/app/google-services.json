@@ -1,73 +1,45 @@
 {
   "project_info": {
-    "project_number": "349079125654",
-    "project_id": "eventbookingapp-c4640",
-    "storage_bucket": "eventbookingapp-c4640.firebasestorage.app"
+    "project_number": "620798247745",
+    "project_id": "eventmanagementsystem-2f759",
+    "storage_bucket": "eventmanagementsystem-2f759.appspot.com"
   },
   "client": [
     {
       "client_info": {
-        "mobilesdk_app_id": "1:349079125654:android:21d199b9b23b49b2474cb7",
+        "mobilesdk_app_id": "1:620798247745:android:0f3f0afe17b8cc930397c0",
         "android_client_info": {
-          "package_name": "com.example.digifarmer"
+          "package_name": "com.dotcoder.ems"
         }
       },
-      "oauth_client": [
-        {
-          "client_id": "349079125654-nktlaubi72ipj6ql2abe1kkf7ltq3pq4.apps.googleusercontent.com",
-          "client_type": 3
-        }
-      ],
+      "oauth_client": [],
       "api_key": [
         {
-          "current_key": "AIzaSyDiIpt7Mggyv9FuNP8gJ1qEYaAyTpY7Dns"
+          "current_key": "AIzaSyDhbY0R3tg5j8DDL-NUxAQUIdAU9IKXjps"
         }
       ],
       "services": {
         "appinvite_service": {
-          "other_platform_oauth_client": [
-            {
-              "client_id": "349079125654-nktlaubi72ipj6ql2abe1kkf7ltq3pq4.apps.googleusercontent.com",
-              "client_type": 3
-            }
-          ]
+          "other_platform_oauth_client": []
         }
       }
     },
     {
       "client_info": {
-        "mobilesdk_app_id": "1:349079125654:android:66fd216624287086474cb7",
+        "mobilesdk_app_id": "1:620798247745:android:76a9be94c43baeb70397c0",
         "android_client_info": {
-          "package_name": "com.example.event_booking_app"
+          "package_name": "com.example.digifarmer"
         }
       },
-      "oauth_client": [
-        {
-          "client_id": "349079125654-d1c6fjglv9j4mb2sj2r137vd43mak3sq.apps.googleusercontent.com",
-          "client_type": 1,
-          "android_info": {
-            "package_name": "com.example.event_booking_app",
-            "certificate_hash": "f4351c2cb68750ef9b6bc54d7854fe681929d2e6"
-          }
-        },
-        {
-          "client_id": "349079125654-nktlaubi72ipj6ql2abe1kkf7ltq3pq4.apps.googleusercontent.com",
-          "client_type": 3
-        }
-      ],
+      "oauth_client": [],
       "api_key": [
         {
-          "current_key": "AIzaSyDiIpt7Mggyv9FuNP8gJ1qEYaAyTpY7Dns"
+          "current_key": "AIzaSyDhbY0R3tg5j8DDL-NUxAQUIdAU9IKXjps"
         }
       ],
       "services": {
         "appinvite_service": {
-          "other_platform_oauth_client": [
-            {
-              "client_id": "349079125654-nktlaubi72ipj6ql2abe1kkf7ltq3pq4.apps.googleusercontent.com",
-              "client_type": 3
-            }
-          ]
+          "other_platform_oauth_client": []
         }
       }
     }

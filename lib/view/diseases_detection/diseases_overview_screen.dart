@@ -13,35 +13,35 @@ class DiseasesDetectionPage extends StatelessWidget {
   );
   final List<Map> plants = [
     {
-      'name': 'Tomato Leaf',
+      'name': 'Tomato ',
       'image': 'assets/images/detection/tomato.png',
       'color': '0xfff94533'
     },
     {
-      'name': 'Maize Leaf',
+      'name': 'Maize',
       'image': 'assets/images/detection/corn.png',
       'color': '0xffd8a520'
     },
     {
-      'name': 'Rice Leaf',
+      'name': 'Rice',
       'image': 'assets/images/detection/rice.png',
       'color': '0xffadd65f'
     },
-    {
-      'name': 'Wheat Leaf',
-      'image': 'assets/images/detection/wheat.png',
-      'color': '0xffd8a520'
-    },
-    {
-      'name': 'Sugarcane Leaf',
-      'image': 'assets/images/detection/sugarcane.png',
-      'color': '0xffadd65f'
-    },
-    {
-      'name': 'Cotton Leaf',
-      'image': 'assets/images/detection/cotton.png',
-      'color': '0xff8a5046'
-    },
+    // {
+    //   'name': 'Wheat Leaf',
+    //   'image': 'assets/images/detection/wheat.png',
+    //   'color': '0xffd8a520'
+    // },
+    // {
+    //   'name': 'Sugarcane Leaf',
+    //   'image': 'assets/images/detection/sugarcane.png',
+    //   'color': '0xffadd65f'
+    // },
+    // {
+    //   'name': 'Cotton Leaf',
+    //   'image': 'assets/images/detection/cotton.png',
+    //   'color': '0xff8a5046'
+    // },
   ];
 
   @override
@@ -87,7 +87,7 @@ class DiseasesDetectionPage extends StatelessWidget {
                 top: 60.h,
                 left: 80.w,
                 child: Text(
-                  'Digifarmer',
+                  'FarmAssist',
                   style: textStyle.copyWith(
                     fontSize: 34.sp,
                     color: Colors.white,

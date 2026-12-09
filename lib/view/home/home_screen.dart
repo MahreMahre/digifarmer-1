@@ -42,7 +42,7 @@ class _HomePageState extends State<HomePage> {
                           Row(
                             children: [
                               Text(
-                                'Digifarmer',
+                                'FarmAssist',
                                 style: Theme.of(context)
                                     .textTheme
                                     .displayMedium!
@@ -221,27 +221,27 @@ class WeatherCard extends StatelessWidget {
               ],
             ),
             SizedBox(height: 6.h),
-            const Divider(
-              color: Colors.white,
-              thickness: 1,
-            ),
+            // const Divider(
+            //   color: Colors.white,
+            //   thickness: 1,
+            // ),
             SizedBox(height: 6.h),
             // SizedBox(height: 2.h),
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                rowCard(
-                  Icons.thermostat_outlined,
-                  '${(weatherProvider.temperature).toInt().toString()}\u00B0C',
-                ),
-                rowCard(
-                  Icons.water_drop_outlined,
-                  '${weatherProvider.humidity.toString()}%',
-                ),
-                rowCard(
-                  Icons.cloud_outlined,
-                  ' ${weatherProvider.cloud.toString()}%',
-                ),
+                // rowCard(
+                //   Icons.thermostat_outlined,
+                //   '${(weatherProvider.temperature).toInt().toString()}\u00B0C',
+                // ),
+                // rowCard(
+                //   Icons.water_drop_outlined,
+                //   '${weatherProvider.humidity.toString()}%',
+                // ),
+                // rowCard(
+                //   Icons.cloud_outlined,
+                //   ' ${weatherProvider.cloud.toString()}%',
+                // ),
               ],
             )
           ],

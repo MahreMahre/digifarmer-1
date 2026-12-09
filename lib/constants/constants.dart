@@ -3,7 +3,7 @@ const String newsAPIKey = '';
 const String newsAPIEndPoint = '/everything';
 // const String newsAPIQuery = 'q=farmers&sortBy=popularity';
 
-const String weatherAPIKey = '';
+const String weatherAPIKey = 'c7d0fda713e9af8bef7391ac1d06dc88';
 const String weatherAPIBaseURL = 'https://api.weatherapi.com/v1';
 const String weatherAPIEndPoint = '/forecast.json';
 //https://newsapi.org/v2/everything?q=farmers&sortBy=popularity&apiKey=e13c1810209a4e6ca7997d39b797152c

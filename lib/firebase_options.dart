@@ -26,7 +26,10 @@ class DefaultFirebaseOptions {
       case TargetPlatform.android:
         return android;
       case TargetPlatform.iOS:
-        return ios;
+        throw UnsupportedError(
+          'DefaultFirebaseOptions have not been configured for ios - '
+          'you can reconfigure this by running the FlutterFire CLI again.',
+        );
       case TargetPlatform.macOS:
         throw UnsupportedError(
           'DefaultFirebaseOptions have not been configured for macos - '
@@ -50,21 +53,10 @@ class DefaultFirebaseOptions {
   }
 
   static const FirebaseOptions android = FirebaseOptions(
-    apiKey: 'AIzaSyBh7bcxrsB4cZN7Yzls9q2wsVI9x6niDck',
-    appId: '1:945948737344:android:540b6ea81f1305f5bcc4a5',
-    messagingSenderId: '945948737344',
-    projectId: 'digifarmer-1e693',
-    storageBucket: 'digifarmer-1e693.appspot.com',
+    apiKey: 'AIzaSyDhbY0R3tg5j8DDL-NUxAQUIdAU9IKXjps',
+    appId: '1:620798247745:android:76a9be94c43baeb70397c0',
+    messagingSenderId: '620798247745',
+    projectId: 'eventmanagementsystem-2f759',
+    storageBucket: 'eventmanagementsystem-2f759.appspot.com',
   );
-
-  static const FirebaseOptions ios = FirebaseOptions(
-    apiKey: 'AIzaSyAhn6EvgCPWag5KHZHggNW1AS5LmVT9ul8',
-    appId: '1:945948737344:ios:34de70b4401afd07bcc4a5',
-    messagingSenderId: '945948737344',
-    projectId: 'digifarmer-1e693',
-    storageBucket: 'digifarmer-1e693.appspot.com',
-    iosClientId: '945948737344-lupjog5s8t2vmcoli7t1ngmrf5stlgk6.apps.googleusercontent.com',
-    iosBundleId: 'com.example.digifarmer',
-  );
-
 }
