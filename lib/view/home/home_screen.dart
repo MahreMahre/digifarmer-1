@@ -230,18 +230,18 @@ class WeatherCard extends StatelessWidget {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                // rowCard(
-                //   Icons.thermostat_outlined,
-                //   '${(weatherProvider.temperature).toInt().toString()}\u00B0C',
-                // ),
-                // rowCard(
-                //   Icons.water_drop_outlined,
-                //   '${weatherProvider.humidity.toString()}%',
-                // ),
-                // rowCard(
-                //   Icons.cloud_outlined,
-                //   ' ${weatherProvider.cloud.toString()}%',
-                // ),
+                rowCard(
+                  Icons.thermostat_outlined,
+                  '${(weatherProvider.temperature).toInt().toString()}\u00B0C',
+                ),
+                rowCard(
+                  Icons.water_drop_outlined,
+                  '${weatherProvider.humidity.toString()}%',
+                ),
+                rowCard(
+                  Icons.cloud_outlined,
+                  ' ${weatherProvider.cloud.toString()}%',
+                ),
               ],
             )
           ],

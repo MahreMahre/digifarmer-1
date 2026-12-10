@@ -27,21 +27,21 @@ class DiseasesDetectionPage extends StatelessWidget {
       'image': 'assets/images/detection/rice.png',
       'color': '0xffadd65f'
     },
-    // {
-    //   'name': 'Wheat Leaf',
-    //   'image': 'assets/images/detection/wheat.png',
-    //   'color': '0xffd8a520'
-    // },
-    // {
-    //   'name': 'Sugarcane Leaf',
-    //   'image': 'assets/images/detection/sugarcane.png',
-    //   'color': '0xffadd65f'
-    // },
-    // {
-    //   'name': 'Cotton Leaf',
-    //   'image': 'assets/images/detection/cotton.png',
-    //   'color': '0xff8a5046'
-    // },
+    {
+      'name': 'Wheat Leaf',
+      'image': 'assets/images/detection/wheat.png',
+      'color': '0xffd8a520'
+    },
+    {
+      'name': 'Sugarcane Leaf',
+      'image': 'assets/images/detection/sugarcane.png',
+      'color': '0xffadd65f'
+    },
+    {
+      'name': 'Cotton Leaf',
+      'image': 'assets/images/detection/cotton.png',
+      'color': '0xff8a5046'
+    },
   ];
 
   @override

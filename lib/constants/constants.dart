@@ -1,11 +1,17 @@
 const String newsAPIBaseURL = 'https://newsapi.org/v2';
-const String newsAPIKey = '';
+const String newsAPIKey = '0a03378f03564161bda9afbaf3fe51fd';
 const String newsAPIEndPoint = '/everything';
 // const String newsAPIQuery = 'q=farmers&sortBy=popularity';
 
-const String weatherAPIKey = 'c7d0fda713e9af8bef7391ac1d06dc88';
-const String weatherAPIBaseURL = 'https://api.weatherapi.com/v1';
-const String weatherAPIEndPoint = '/forecast.json';
+
+const String weatherAPIKey =
+    '5cce63c65e5f490581913316261012';
+
+const String weatherAPIBaseURL =
+    'https://api.weatherapi.com/v1';
+
+const String weatherAPIEndPoint =
+    '/current.json';
 //https://newsapi.org/v2/everything?q=farmers&sortBy=popularity&apiKey=e13c1810209a4e6ca7997d39b797152c
 
 //model
