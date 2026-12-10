@@ -15,8 +15,10 @@ const String weatherAPIEndPoint =
 //https://newsapi.org/v2/everything?q=farmers&sortBy=popularity&apiKey=e13c1810209a4e6ca7997d39b797152c
 
 //model
-String tomatoDiseaseModel = "assets/model/disease/tomato.tflite";
-String tomatoDiseasetxt = "assets/model/disease/tomatolabels.txt";
+const String tomatoDiseaseModel = 'assets/models/tomato_model.tflite';
+const String tomatoDiseasetxt = 'assets/models/tomato_labels.txt';
+const String potatoDiseaseModel = 'assets/models/potato_model.tflite';
+const String potatoDiseasetxt = 'assets/models/potato_labels.txt';
 
 String riceDiseaseModel = "assets/model/disease/rice.tflite";
 String riceDiseasetxt = "assets/model/disease/ricelabels.txt";

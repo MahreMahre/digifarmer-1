@@ -35,16 +35,30 @@ class _DetectPageState extends State<DetectPage> {
   bool _isModelReady = false;
   bool _isDetecting = false;
   bool _isPickingImage = false;
+
   String? _modelError;
 
   late Future<void> _modelLoadFuture;
 
+  // Minimum confidence required for a valid prediction.
+  static const double minimumConfidence = 0.60;
+
   @override
   void initState() {
     super.initState();
-
-    // Initialize model only once when page opens.
     _modelLoadFuture = loadModel();
+  }
+
+  // --------------------------------------------------
+  // NORMALIZE CROP NAME
+  // --------------------------------------------------
+
+  String get cropName {
+    return widget.title
+        .trim()
+        .toLowerCase()
+        .replaceAll('leaf', '')
+        .trim();
   }
 
   // --------------------------------------------------
@@ -58,32 +72,46 @@ class _DetectPageState extends State<DetectPage> {
       String? modelPath;
       String? labelsPath;
 
-      if (widget.title == 'Rice Leaf') {
-        modelPath = riceDiseaseModel;
-        labelsPath = riceDiseasetxt;
-      } else if (widget.title == 'Wheat Leaf') {
-        modelPath = wheatDiseaseModel;
-        labelsPath = wheatDiseasetxt;
-      } else if (widget.title == 'Tomato Leaf') {
-        modelPath = tomatoDiseaseModel;
-        labelsPath = tomatoDiseasetxt;
-      } else if (widget.title == 'Sugarcane Leaf') {
-        modelPath = sugarcaneDiseaseModel;
-        labelsPath = sugarcaneDiseasetxt;
-      } else if (widget.title == 'Cotton Leaf') {
-        modelPath = cottonDiseaseModel;
-        labelsPath = cottonDiseasetxt;
-      } else if (widget.title == 'Maize Leaf') {
-        modelPath = cornDiseaseModel;
-        labelsPath = cornDiseasetxt;
-      } else if (widget.title == 'Plant Health') {
-        modelPath = plantHealthModel;
-        labelsPath = plantHealthtxt;
-      } else {
-        throw Exception('Unknown crop: ${widget.title}');
+      switch (cropName) {
+        case 'potato':
+          modelPath = potatoDiseaseModel;
+          labelsPath = potatoDiseasetxt;
+          break;
+
+        case 'wheat':
+          modelPath = wheatDiseaseModel;
+          labelsPath = wheatDiseasetxt;
+          break;
+
+        case 'tomato':
+          modelPath = tomatoDiseaseModel;
+          labelsPath = tomatoDiseasetxt;
+          break;
+
+        case 'sugarcane':
+          modelPath = sugarcaneDiseaseModel;
+          labelsPath = sugarcaneDiseasetxt;
+          break;
+
+        case 'cotton':
+          modelPath = cottonDiseaseModel;
+          labelsPath = cottonDiseasetxt;
+          break;
+
+        case 'maize':
+          modelPath = cornDiseaseModel;
+          labelsPath = cornDiseasetxt;
+          break;
+
+        case 'plant health':
+          modelPath = plantHealthModel;
+          labelsPath = plantHealthtxt;
+          break;
+
+        default:
+          throw Exception('Unknown crop: ${widget.title}');
       }
 
-      // Load selected crop model.
       final result = await Tflite.loadModel(
         model: modelPath,
         labels: labelsPath,
@@ -118,19 +146,18 @@ class _DetectPageState extends State<DetectPage> {
   @override
   void dispose() {
     _isModelReady = false;
-
-    // Close interpreter when leaving detection page.
     Tflite.close();
-
     super.dispose();
   }
 
   // --------------------------------------------------
-  // PICK IMAGE FROM CAMERA OR GALLERY
+  // PICK IMAGE
   // --------------------------------------------------
 
   Future<void> pickImage(bool isCamera) async {
-    if (_isPickingImage || _isDetecting) return;
+    if (_isPickingImage || _isDetecting || !_isModelReady) {
+      return;
+    }
 
     setState(() {
       _isPickingImage = true;
@@ -138,16 +165,13 @@ class _DetectPageState extends State<DetectPage> {
 
     try {
       final image = await ImagePicker().pickImage(
-        source: isCamera
-            ? ImageSource.camera
-            : ImageSource.gallery,
+        source: isCamera ? ImageSource.camera : ImageSource.gallery,
       );
 
       if (image == null || !mounted) return;
 
       _imageFile = File(image.path);
 
-      // Wait for image classification to finish.
       await classifyImage(_imageFile!);
     } catch (e) {
       debugPrint('IMAGE PICKER ERROR: $e');
@@ -169,6 +193,20 @@ class _DetectPageState extends State<DetectPage> {
   }
 
   // --------------------------------------------------
+  // CHECK UNKNOWN LABELS
+  // --------------------------------------------------
+
+  bool isUnknownLabel(String label) {
+    final normalized = label.trim().toLowerCase();
+
+    return normalized == 'unknown' ||
+        normalized.contains('not a plant') ||
+        normalized.contains('background') ||
+        normalized.contains('non plant') ||
+        normalized.contains('not plant');
+  }
+
+  // --------------------------------------------------
   // CLASSIFY IMAGE
   // --------------------------------------------------
 
@@ -180,7 +218,6 @@ class _DetectPageState extends State<DetectPage> {
     });
 
     try {
-      // Make sure model loading is completed.
       await _modelLoadFuture;
 
       if (!mounted) return;
@@ -193,7 +230,6 @@ class _DetectPageState extends State<DetectPage> {
 
       debugPrint('Starting image detection...');
 
-      // Run TensorFlow Lite model.
       final output = await Tflite.runModelOnImage(
         path: image.path,
         imageMean: 0.0,
@@ -207,25 +243,33 @@ class _DetectPageState extends State<DetectPage> {
 
       debugPrint('Detection output: $output');
 
+      // No prediction returned.
       if (output == null || output.isEmpty) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text(
-              'No disease detected. Please try another image.',
-            ),
-          ),
-        );
-
+        showUnknownImage();
         return;
       }
 
       final label = output[0]['label']?.toString();
 
-      if (label == null || label.isEmpty) {
-        throw Exception('Invalid detection result.');
+      final confidenceValue = output[0]['confidence'];
+
+      final confidence = confidenceValue is num
+          ? confidenceValue.toDouble()
+          : 0.0;
+
+      debugPrint('Predicted label: $label');
+      debugPrint('Confidence: $confidence');
+
+      // Reject invalid predictions.
+      if (label == null ||
+          label.isEmpty ||
+          isUnknownLabel(label) ||
+          confidence < minimumConfidence) {
+        showUnknownImage();
+        return;
       }
 
-      // Get disease information from provider.
+      // Get disease information only for accepted predictions.
       Provider.of<DetectionProvider>(
         context,
         listen: false,
@@ -234,7 +278,6 @@ class _DetectPageState extends State<DetectPage> {
         label,
       );
 
-      // Display result.
       displayResult(label);
     } catch (e, stackTrace) {
       debugPrint('CLASSIFICATION ERROR: $e');
@@ -258,86 +301,144 @@ class _DetectPageState extends State<DetectPage> {
   }
 
   // --------------------------------------------------
+  // UNKNOWN IMAGE RESULT
+  // --------------------------------------------------
+
+  void showUnknownImage() {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(
+          top: Radius.circular(20.r),
+        ),
+      ),
+      builder: (context) {
+        return SafeArea(
+          child: Padding(
+            padding: EdgeInsets.all(20.w),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  Remix.error_warning_line,
+                  color: Colors.orange,
+                  size: 65.sp,
+                ),
+
+                SizedBox(height: 15.h),
+
+                Text(
+                  'Unknown Image',
+                  style: TextStyle(
+                    fontSize: 25.sp,
+                    fontWeight: FontWeight.w900,
+                  ),
+                ),
+
+                SizedBox(height: 10.h),
+
+                if (_imageFile != null)
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(15.r),
+                    child: Image.file(
+                      _imageFile!,
+                      height: 150.h,
+                      width: 180.w,
+                      fit: BoxFit.cover,
+                    ),
+                  ),
+
+                SizedBox(height: 15.h),
+
+                Text(
+                  'The selected image could not be confidently '
+                  'identified as a supported ${widget.title} image.\n\n'
+                  'Please select a clear picture of the correct crop leaf.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: 16.sp,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+
+                SizedBox(height: 20.h),
+
+                SizedBox(
+                  width: double.infinity,
+                  child: ElevatedButton(
+                    onPressed: () {
+                      Navigator.pop(context);
+                    },
+                    child: const Text('Try Another Image'),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  // --------------------------------------------------
   // DISPLAY DETECTION RESULT
   // --------------------------------------------------
 
   void displayResult(String diagnosis) {
     showModalBottomSheet(
+      context: context,
       isScrollControlled: true,
+      isDismissible: true,
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.only(
-          topLeft: Radius.circular(20.r),
-          topRight: Radius.circular(20.r),
+        borderRadius: BorderRadius.vertical(
+          top: Radius.circular(20.r),
         ),
       ),
-      isDismissible: true,
-      context: context,
       builder: (context) {
-        return Consumer<DetectionProvider>(
-          builder: (context, value, child) {
-            String type = value.classDetection;
-            String description = value.details;
+        return SafeArea(
+          child: Consumer<DetectionProvider>(
+            builder: (context, value, child) {
+              if (value.isDetectionLoading == true) {
+                return SizedBox(
+                  height: 300.h,
+                  child: Center(
+                    child: CircularProgressIndicator(
+                      strokeWidth: 5,
+                      color: Theme.of(context).primaryColor,
+                    ),
+                  ),
+                );
+              }
 
-            if (value.isDetectionLoading == true) {
-              return Center(
-                child: CircularProgressIndicator(
-                  strokeWidth: 5,
-                  color: Theme.of(context).primaryColor,
+              return Container(
+                height: 400.h,
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.vertical(
+                    top: Radius.circular(20.r),
+                  ),
+                  border: Border.all(
+                    color: Theme.of(context)
+                        .primaryColor
+                        .withOpacity(0.8),
+                    width: 3.w,
+                  ),
                 ),
-              );
-            }
-
-            return Container(
-              height: 400.h,
-              decoration: BoxDecoration(
-                color: Colors.transparent,
-                borderRadius: BorderRadius.only(
-                  topLeft: Radius.circular(20.r),
-                  topRight: Radius.circular(20.r),
-                ),
-                border: Border.all(
-                  color: Theme.of(context)
-                      .primaryColor
-                      .withOpacity(0.8),
-                  width: 3.w,
-                ),
-              ),
-              child: Padding(
-                padding: EdgeInsets.symmetric(
-                  horizontal: 10.w,
-                  vertical: 10.h,
-                ),
+                padding: EdgeInsets.all(12.w),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.end,
-                      children: [
-                        GestureDetector(
-                          onTap: () {
-                            Navigator.pop(context);
-                          },
-                          child: Container(
-                            margin: EdgeInsets.only(
-                              right: 10.w,
-                              top: 5.h,
-                            ),
-                            decoration: BoxDecoration(
-                              shape: BoxShape.circle,
-                              border: Border.all(
-                                color: Theme.of(context)
-                                    .primaryColor
-                                    .withOpacity(0.8),
-                                width: 3.w,
-                              ),
-                            ),
-                            child: Icon(
-                              Remix.close_line,
-                              size: 30.sp,
-                            ),
-                          ),
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: GestureDetector(
+                        onTap: () => Navigator.pop(context),
+                        child: Icon(
+                          Remix.close_line,
+                          size: 30.sp,
                         ),
-                      ],
+                      ),
                     ),
 
                     Text(
@@ -356,7 +457,9 @@ class _DetectPageState extends State<DetectPage> {
                     Row(
                       children: [
                         Text(
-                          type.isEmpty ? '' : 'Class: ',
+                          value.classDetection.isEmpty
+                              ? ''
+                              : 'Class: ',
                           style: TextStyle(
                             fontSize: 20.sp,
                             fontWeight: FontWeight.w600,
@@ -364,7 +467,7 @@ class _DetectPageState extends State<DetectPage> {
                         ),
                         Expanded(
                           child: Text(
-                            type,
+                            value.classDetection,
                             style: TextStyle(
                               fontSize: 20.sp,
                               fontWeight: FontWeight.w800,
@@ -379,9 +482,9 @@ class _DetectPageState extends State<DetectPage> {
                     Expanded(
                       child: SingleChildScrollView(
                         child: Text(
-                          description,
+                          value.details,
                           style: TextStyle(
-                            fontSize: 20.sp,
+                            fontSize: 18.sp,
                             fontWeight: FontWeight.w600,
                           ),
                         ),
@@ -389,9 +492,9 @@ class _DetectPageState extends State<DetectPage> {
                     ),
                   ],
                 ),
-              ),
-            );
-          },
+              );
+            },
+          ),
         );
       },
     );
@@ -408,7 +511,7 @@ class _DetectPageState extends State<DetectPage> {
   );
 
   // --------------------------------------------------
-  // MAIN BUILD
+  // BUILD
   // --------------------------------------------------
 
   @override
@@ -427,181 +530,187 @@ class _DetectPageState extends State<DetectPage> {
   Widget body(BuildContext context) {
     return Padding(
       padding: EdgeInsets.symmetric(horizontal: 10.w),
-      child: Column(
-        children: [
-          // Back button
-          Row(
-            children: [
-              AnimatedPress(
-                child: IconButton(
-                  onPressed: () {
-                    Navigator.pop(context);
-                  },
-                  icon: Icon(
-                    Remix.arrow_left_s_line,
-                    size: 26.sp,
-                  ),
-                ),
-              ),
-
-              Text(
-                'back',
-                style: TextStyle(
-                  fontSize: 20.sp,
-                  fontWeight: FontWeight.w500,
-                ),
-              ),
-            ],
-          ),
-
-          SizedBox(height: 20.h),
-
-          // Crop image header
-          Stack(
-            children: [
-              Container(
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(20.r),
-                  color: Color(
-                    int.parse(widget.color),
-                  ),
-                ),
-                child: Hero(
-                  tag: widget.title,
-                  child: Image.asset(
-                    widget.imagePath,
-                    height: 175.h,
-                    width: 400.w,
-                    fit: BoxFit.contain,
-                  ),
-                ),
-              ),
-
-              Positioned(
-                top: 60.h,
-                left: 10.w,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      widget.title,
-                      style: textStyle.copyWith(
-                        fontSize: 34.sp,
-                        color: const Color(0xFFFFFFFF),
-                      ),
-                    ),
-
-                    Text(
-                      'Identifier',
-                      style: TextStyle(
-                        fontSize: 24.sp,
-                        color: Colors.white,
-                        height: 0.6.h,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-
-          SizedBox(height: 35.h),
-
-          // App title
-          Text(
-            'Digifarmer',
-            style: Theme.of(context)
-                .textTheme
-                .displayMedium!
-                .copyWith(
-                  fontFamily: GoogleFonts.righteous().fontFamily,
-                  fontSize: 34.sp,
-                  fontWeight: FontWeight.bold,
-                ),
-          ),
-
-          SizedBox(height: 10.h),
-
-          Text(
-            'Supporting Farmers in ',
-            style: textStyle.copyWith(
-              fontSize: 22.sp,
-            ),
-          ),
-
-          Text(
-            'Safegauarding their Crops Health',
-            style: TextStyle(
-              fontSize: 18.sp,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-
-          SizedBox(height: 25.h),
-
-          // Model loading status
-          if (!_isModelReady && _modelError == null)
-            Column(
+      child: SingleChildScrollView(
+        physics: const BouncingScrollPhysics(),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            // BACK BUTTON
+            Row(
               children: [
-                const CircularProgressIndicator(),
-                SizedBox(height: 10.h),
-                const Text('Loading disease detection model...'),
+                AnimatedPress(
+                  child: IconButton(
+                    onPressed: () {
+                      Navigator.pop(context);
+                    },
+                    icon: Icon(
+                      Remix.arrow_left_s_line,
+                      size: 26.sp,
+                    ),
+                  ),
+                ),
+                Text(
+                  'back',
+                  style: TextStyle(
+                    fontSize: 20.sp,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
               ],
             ),
 
-          if (_modelError != null)
-            Padding(
-              padding: EdgeInsets.symmetric(vertical: 10.h),
-              child: Text(
-                'Model loading failed: $_modelError',
-                style: const TextStyle(
-                  color: Colors.red,
+            SizedBox(height: 20.h),
+
+            // CROP IMAGE HEADER
+            Stack(
+              children: [
+                Container(
+                  width: double.infinity,
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(20.r),
+                    color: Color(int.parse(widget.color)),
+                  ),
+                  child: Hero(
+                    tag: widget.title,
+                    child: Image.asset(
+                      widget.imagePath,
+                      height: 175.h,
+                      width: 400.w,
+                      fit: BoxFit.contain,
+                    ),
+                  ),
                 ),
-                textAlign: TextAlign.center,
+
+                Positioned(
+                  top: 60.h,
+                  left: 10.w,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        widget.title,
+                        style: textStyle.copyWith(
+                          fontSize: 34.sp,
+                          color: Colors.white,
+                        ),
+                      ),
+                      Text(
+                        'Identifier',
+                        style: TextStyle(
+                          fontSize: 24.sp,
+                          color: Colors.white,
+                          height: 0.6.h,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+
+            SizedBox(height: 35.h),
+
+            // APP TITLE
+            Text(
+              'Digifarmer',
+              textAlign: TextAlign.center,
+              style: Theme.of(context)
+                  .textTheme
+                  .displayMedium!
+                  .copyWith(
+                    fontFamily: GoogleFonts.righteous().fontFamily,
+                    fontSize: 34.sp,
+                    fontWeight: FontWeight.bold,
+                  ),
+            ),
+
+            SizedBox(height: 10.h),
+
+            Text(
+              'Supporting Farmers in',
+              textAlign: TextAlign.center,
+              style: textStyle.copyWith(
+                fontSize: 22.sp,
               ),
             ),
 
-          if (_isDetecting || _isPickingImage)
-            Padding(
-              padding: EdgeInsets.symmetric(vertical: 10.h),
-              child: Column(
+            Text(
+              'Safeguarding their Crops Health',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontSize: 18.sp,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+
+            SizedBox(height: 25.h),
+
+            // MODEL LOADING
+            if (!_isModelReady && _modelError == null)
+              Column(
                 children: [
                   const CircularProgressIndicator(),
-                  SizedBox(height: 8.h),
-                  const Text('Analyzing plant image...'),
+                  SizedBox(height: 10.h),
+                  const Text('Loading disease detection model...'),
                 ],
               ),
+
+            // MODEL ERROR
+            if (_modelError != null)
+              Padding(
+                padding: EdgeInsets.symmetric(vertical: 10.h),
+                child: Text(
+                  'Model loading failed: $_modelError',
+                  style: const TextStyle(color: Colors.red),
+                  textAlign: TextAlign.center,
+                ),
+              ),
+
+            // DETECTION PROGRESS
+            if (_isDetecting || _isPickingImage)
+              Padding(
+                padding: EdgeInsets.symmetric(vertical: 10.h),
+                child: Column(
+                  children: [
+                    const CircularProgressIndicator(),
+                    SizedBox(height: 8.h),
+                    const Text('Analyzing plant image...'),
+                  ],
+                ),
+              ),
+
+            SizedBox(height: 10.h),
+
+            // CAMERA BUTTON
+            DetectButton(
+              isSecondBtn: true,
+              onTap: (!_isModelReady ||
+                      _isDetecting ||
+                      _isPickingImage)
+                  ? () {}
+                  : () => pickImage(true),
+              title: 'Take picture',
+              subTitle: 'of your plant',
+              icon: Remix.camera_line,
             ),
 
-          SizedBox(height: 10.h),
+            SizedBox(height: 15.h),
 
-          // Camera button
-          DetectButton(
-            isSecondBtn: true,
-            onTap: (!_isModelReady ||
-                    _isDetecting ||
-                    _isPickingImage)
-                ? () {}
-                : () => pickImage(true),
-            title: 'Take picture',
-            subTitle: 'of your plant',
-            icon: Remix.camera_line,
-          ),
+            // GALLERY BUTTON
+            DetectButton(
+              onTap: (!_isModelReady ||
+                      _isDetecting ||
+                      _isPickingImage)
+                  ? () {}
+                  : () => pickImage(false),
+              title: 'Import',
+              subTitle: 'from your gallery',
+              icon: Remix.gallery_view_2,
+            ),
 
-          SizedBox(height: 15.h),
-
-          // Gallery button
-          DetectButton(
-            onTap: (!_isModelReady ||
-                    _isDetecting ||
-                    _isPickingImage)
-                ? () {}
-                : () => pickImage(false),
-            title: 'Import',
-            subTitle: 'from your gallery',
-            icon: Remix.gallery_view_2,
-          ),
-        ],
+            SizedBox(height: 20.h),
+          ],
+        ),
       ),
     );
   }
