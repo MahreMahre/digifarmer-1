@@ -198,27 +198,29 @@ class WeatherCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Row(
-              children: [
-                SizedBox(width: 20.w),
-                Text(
-                  date,
-                  style: Theme.of(context).textTheme.bodyLarge!.copyWith(
-                        fontSize: 26.sp,
-                        fontFamily: GoogleFonts.notoSans(
-                          fontWeight: FontWeight.w700,
-                        ).fontFamily,
-                        color: Colors.grey[200],
-                      ),
-                ),
-                SizedBox(width: 15.w),
-                weatherProvider.currentIcon != null
-                    ? Image.asset(
-                        'assets/images/weather/${weatherProvider.weatherIcon}',
-                        height: 32.h,
-                      )
-                    : const CupertinoActivityIndicator(),
-              ],
+            SingleChildScrollView(
+              child: Row(
+                children: [
+                  SizedBox(width: 20.w),
+                  Text(
+                    date,
+                    style: Theme.of(context).textTheme.bodyLarge!.copyWith(
+                          fontSize: 26.sp,
+                          fontFamily: GoogleFonts.notoSans(
+                            fontWeight: FontWeight.w700,
+                          ).fontFamily,
+                          color: Colors.grey[200],
+                        ),
+                  ),
+                  // SizedBox(width: 15.w),
+                  // weatherProvider.currentIcon != null
+                  //     ? Image.asset(
+                  //         'assets/images/weather/${weatherProvider.weatherIcon}',
+                  //         height: 32.h,
+                  //       )
+                  //     : const CupertinoActivityIndicator(),
+                ],
+              ),
             ),
             SizedBox(height: 6.h),
             // const Divider(

@@ -19,6 +19,8 @@ const String tomatoDiseaseModel = 'assets/model/disease/tomato.tflite';
 const String tomatoDiseasetxt = 'assets/model/disease/tomatolabels.txt';
 // const String potatoDiseaseModel = 'assets/models/disease/potato_model.tflite';
 // const String potatoDiseasetxt = 'assets/models/disease/potato_labels.txt';
+const String cropClassifierModel = 'assets/models/crop_classifier.tflite';
+const String cropClassifierTxt = 'assets/models/crop_labels.txt';
 
 String riceDiseaseModel = "assets/model/disease/rice.tflite";
 String riceDiseasetxt = "assets/model/disease/ricelabels.txt";
