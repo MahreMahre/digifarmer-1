@@ -1,4 +1,3 @@
-
 import 'dart:io';
 
 import 'package:digifarmer/constants/constants.dart';
@@ -35,97 +34,105 @@ class _DetectPageState extends State<DetectPage> {
   bool _isModelReady = false;
   bool _isDetecting = false;
   bool _isPickingImage = false;
+  bool _isLoadingModel = true;
 
   String? _modelError;
 
-  late Future<void> _modelLoadFuture;
-
-  // Minimum confidence required for a valid prediction.
-  static const double minimumConfidence = 0.60;
+  static const double minimumConfidence = 0.80;
 
   @override
   void initState() {
     super.initState();
-    _modelLoadFuture = loadModel();
+    // Page khulte hi model load karo, build ke baad
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      loadModel();
+    });
   }
-
-  // --------------------------------------------------
-  // NORMALIZE CROP NAME
-  // --------------------------------------------------
 
   String get cropName {
-    return widget.title
-        .trim()
-        .toLowerCase()
-        .replaceAll('leaf', '')
-        .trim();
+    return widget.title.trim().toLowerCase().replaceAll('leaf', '').trim();
   }
 
   // --------------------------------------------------
-  // LOAD TENSORFLOW MODEL
+  // LOAD MODEL - FIXED LOADING STUCK ISSUE
   // --------------------------------------------------
-
   Future<void> loadModel() async {
+    if (!mounted) return;
+
+    setState(() {
+      _isLoadingModel = true;
+      _modelError = null;
+      _isModelReady = false;
+    });
+
     try {
-      debugPrint('Loading model for ${widget.title}');
+      debugPrint('Loading model for ${widget.title} - crop: $cropName');
 
       String? modelPath;
       String? labelsPath;
 
       switch (cropName) {
-        case 'potato':
-          modelPath = potatoDiseaseModel;
-          labelsPath = potatoDiseasetxt;
-          break;
-
         case 'wheat':
           modelPath = wheatDiseaseModel;
           labelsPath = wheatDiseasetxt;
           break;
-
         case 'tomato':
           modelPath = tomatoDiseaseModel;
           labelsPath = tomatoDiseasetxt;
           break;
-
         case 'sugarcane':
           modelPath = sugarcaneDiseaseModel;
           labelsPath = sugarcaneDiseasetxt;
           break;
-
         case 'cotton':
           modelPath = cottonDiseaseModel;
           labelsPath = cottonDiseasetxt;
           break;
-
         case 'maize':
+        case 'corn':
           modelPath = cornDiseaseModel;
           labelsPath = cornDiseasetxt;
           break;
-
+        case 'rice':
+        case 'paddy':
+          modelPath = riceDiseaseModel;
+          labelsPath = riceDiseasetxt;
+          break;
         case 'plant health':
           modelPath = plantHealthModel;
           labelsPath = plantHealthtxt;
           break;
-
         default:
-          throw Exception('Unknown crop: ${widget.title}');
+          throw Exception('Unknown crop: ${widget.title} / $cropName');
       }
+
+      debugPrint('Model path: $modelPath');
+      debugPrint('Labels path: $labelsPath');
+
+      // IMPORTANT: Pehli dafa close MAT karo, isi se hang hota tha
+      // Sirf tab close karo jab pehle se koi model loaded ho
+      // Is liye yahan close hata diya hai
 
       final result = await Tflite.loadModel(
         model: modelPath,
         labels: labelsPath,
         isAsset: true,
+      ).timeout(
+        const Duration(seconds: 15),
+        onTimeout: () {
+          throw Exception('Model load timeout - file bari hai ya path ghalat hai');
+        },
       );
+
+      debugPrint('Model loaded successfully: $result');
 
       if (!mounted) return;
 
       setState(() {
         _isModelReady = true;
+        _isLoadingModel = false;
         _modelError = null;
       });
-
-      debugPrint('Model loaded successfully: $result');
     } catch (e, stackTrace) {
       debugPrint('MODEL LOADING ERROR: $e');
       debugPrint('$stackTrace');
@@ -134,28 +141,30 @@ class _DetectPageState extends State<DetectPage> {
 
       setState(() {
         _isModelReady = false;
+        _isLoadingModel = false;
         _modelError = e.toString();
       });
     }
   }
 
-  // --------------------------------------------------
-  // CLOSE MODEL
-  // --------------------------------------------------
-
   @override
   void dispose() {
-    _isModelReady = false;
-    Tflite.close();
+    try {
+      Tflite.close();
+    } catch (_) {}
     super.dispose();
   }
 
   // --------------------------------------------------
   // PICK IMAGE
   // --------------------------------------------------
-
   Future<void> pickImage(bool isCamera) async {
-    if (_isPickingImage || _isDetecting || !_isModelReady) {
+    if (_isPickingImage || _isDetecting) return;
+
+    if (!_isModelReady) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Model abhi loading hai, thora wait karo...')),
+      );
       return;
     }
 
@@ -166,21 +175,20 @@ class _DetectPageState extends State<DetectPage> {
     try {
       final image = await ImagePicker().pickImage(
         source: isCamera ? ImageSource.camera : ImageSource.gallery,
+        imageQuality: 80,
+        maxWidth: 800,
+        maxHeight: 800,
       );
 
       if (image == null || !mounted) return;
 
       _imageFile = File(image.path);
-
       await classifyImage(_imageFile!);
     } catch (e) {
       debugPrint('IMAGE PICKER ERROR: $e');
-
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Image selection failed: $e'),
-          ),
+          SnackBar(content: Text('Image selection failed: $e')),
         );
       }
     } finally {
@@ -192,24 +200,57 @@ class _DetectPageState extends State<DetectPage> {
     }
   }
 
-  // --------------------------------------------------
-  // CHECK UNKNOWN LABELS
-  // --------------------------------------------------
-
   bool isUnknownLabel(String label) {
     final normalized = label.trim().toLowerCase();
-
     return normalized == 'unknown' ||
         normalized.contains('not a plant') ||
-        normalized.contains('background') ||
+        normalized.contains('not plant') ||
         normalized.contains('non plant') ||
-        normalized.contains('not plant');
+        normalized.contains('non-plant') ||
+        normalized.contains('background') ||
+        normalized.contains('invalid') ||
+        normalized.contains('person') ||
+        normalized.contains('human') ||
+        normalized.contains('face') ||
+        normalized.contains('animal') ||
+        normalized.contains('object') ||
+        normalized.contains('no plant') ||
+        normalized.contains('other');
+  }
+
+  bool isLabelForCurrentCrop(String label) {
+    final l = label.toLowerCase();
+    final current = cropName;
+
+    if (l.contains('healthy')) return true;
+    if (l.contains(current)) return true;
+
+    final allCrops = [
+      'potato',
+      'tomato',
+      'wheat',
+      'sugarcane',
+      'cotton',
+      'maize',
+      'corn',
+      'rice',
+      'paddy',
+      'apple',
+      'grape',
+      'pepper',
+    ];
+    for (final other in allCrops) {
+      if (other != current && l.contains(other)) {
+        debugPrint('Wrong crop: $l, expected: $current');
+        return false;
+      }
+    }
+    return true;
   }
 
   // --------------------------------------------------
-  // CLASSIFY IMAGE
+  // CLASSIFY - FAST, SINGLE MODEL
   // --------------------------------------------------
-
   Future<void> classifyImage(File image) async {
     if (_isDetecting) return;
 
@@ -218,71 +259,66 @@ class _DetectPageState extends State<DetectPage> {
     });
 
     try {
-      await _modelLoadFuture;
-
-      if (!mounted) return;
-
       if (!_isModelReady) {
-        throw Exception(
-          _modelError ?? 'TensorFlow model is not ready.',
-        );
+        throw Exception('Model is not ready.');
       }
 
-      debugPrint('Starting image detection...');
+      debugPrint('Starting detection for $cropName...');
 
       final output = await Tflite.runModelOnImage(
         path: image.path,
         imageMean: 0.0,
         imageStd: 255.0,
-        numResults: 2,
-        threshold: 0.2,
-        asynch: false,
+        numResults: 3,
+        threshold: 0.4,
+        asynch: true,
+      ).timeout(
+        const Duration(seconds: 10),
+        onTimeout: () {
+          throw Exception('Detection timeout');
+        },
       );
 
       if (!mounted) return;
 
       debugPrint('Detection output: $output');
 
-      // No prediction returned.
       if (output == null || output.isEmpty) {
         showUnknownImage();
         return;
       }
 
       final label = output[0]['label']?.toString();
-
       final confidenceValue = output[0]['confidence'];
+      final confidence = confidenceValue is num ? confidenceValue.toDouble() : 0.0;
 
-      final confidence = confidenceValue is num
-          ? confidenceValue.toDouble()
-          : 0.0;
+      double secondConfidence = 0.0;
+      if (output.length > 1 && output[1]['confidence'] is num) {
+        secondConfidence = (output[1]['confidence'] as num).toDouble();
+      }
 
-      debugPrint('Predicted label: $label');
-      debugPrint('Confidence: $confidence');
+      debugPrint('Predicted: $label - $confidence, 2nd: $secondConfidence');
 
-      // Reject invalid predictions.
       if (label == null ||
           label.isEmpty ||
           isUnknownLabel(label) ||
-          confidence < minimumConfidence) {
-        showUnknownImage();
+          !isLabelForCurrentCrop(label) ||
+          confidence < minimumConfidence ||
+          (confidence - secondConfidence < 0.15 && confidence < 0.90)) {
+        showUnknownImage(
+          customMessage:
+              'This is not a valid ${widget.title} image.\n\nPlease select a clear picture of ${widget.title} leaf only.',
+        );
         return;
       }
 
-      // Get disease information only for accepted predictions.
-      Provider.of<DetectionProvider>(
-        context,
-        listen: false,
-      ).getDetectionDetail(
-        widget.title,
-        label,
-      );
+      Provider.of<DetectionProvider>(context, listen: false)
+          .getDetectionDetail(widget.title, label);
 
       displayResult(label);
     } catch (e, stackTrace) {
       debugPrint('CLASSIFICATION ERROR: $e');
       debugPrint('$stackTrace');
-
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
@@ -300,19 +336,13 @@ class _DetectPageState extends State<DetectPage> {
     }
   }
 
-  // --------------------------------------------------
-  // UNKNOWN IMAGE RESULT
-  // --------------------------------------------------
-
-  void showUnknownImage() {
+  void showUnknownImage({String? customMessage}) {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(
-          top: Radius.circular(20.r),
-        ),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20.r)),
       ),
       builder: (context) {
         return SafeArea(
@@ -321,56 +351,29 @@ class _DetectPageState extends State<DetectPage> {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(
-                  Remix.error_warning_line,
-                  color: Colors.orange,
-                  size: 65.sp,
-                ),
-
+                Icon(Remix.error_warning_line, color: Colors.orange, size: 65.sp),
                 SizedBox(height: 15.h),
-
-                Text(
-                  'Unknown Image',
-                  style: TextStyle(
-                    fontSize: 25.sp,
-                    fontWeight: FontWeight.w900,
-                  ),
-                ),
-
+                Text('Invalid Picture',
+                    style: TextStyle(fontSize: 25.sp, fontWeight: FontWeight.w900)),
                 SizedBox(height: 10.h),
-
                 if (_imageFile != null)
                   ClipRRect(
                     borderRadius: BorderRadius.circular(15.r),
-                    child: Image.file(
-                      _imageFile!,
-                      height: 150.h,
-                      width: 180.w,
-                      fit: BoxFit.cover,
-                    ),
+                    child: Image.file(_imageFile!,
+                        height: 150.h, width: 180.w, fit: BoxFit.cover),
                   ),
-
                 SizedBox(height: 15.h),
-
                 Text(
-                  'The selected image could not be confidently '
-                  'identified as a supported ${widget.title} image.\n\n'
-                  'Please select a clear picture of the correct crop leaf.',
+                  customMessage ??
+                      'The selected image could not be confidently identified as a supported ${widget.title} image.\n\nPlease select a clear picture of the correct crop leaf.',
                   textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontSize: 16.sp,
-                    fontWeight: FontWeight.w500,
-                  ),
+                  style: TextStyle(fontSize: 16.sp, fontWeight: FontWeight.w500),
                 ),
-
                 SizedBox(height: 20.h),
-
                 SizedBox(
                   width: double.infinity,
                   child: ElevatedButton(
-                    onPressed: () {
-                      Navigator.pop(context);
-                    },
+                    onPressed: () => Navigator.pop(context),
                     child: const Text('Try Another Image'),
                   ),
                 ),
@@ -382,10 +385,6 @@ class _DetectPageState extends State<DetectPage> {
     );
   }
 
-  // --------------------------------------------------
-  // DISPLAY DETECTION RESULT
-  // --------------------------------------------------
-
   void displayResult(String diagnosis) {
     showModalBottomSheet(
       context: context,
@@ -393,9 +392,7 @@ class _DetectPageState extends State<DetectPage> {
       isDismissible: true,
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(
-          top: Radius.circular(20.r),
-        ),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20.r)),
       ),
       builder: (context) {
         return SafeArea(
@@ -412,17 +409,12 @@ class _DetectPageState extends State<DetectPage> {
                   ),
                 );
               }
-
               return Container(
                 height: 400.h,
                 decoration: BoxDecoration(
-                  borderRadius: BorderRadius.vertical(
-                    top: Radius.circular(20.r),
-                  ),
+                  borderRadius: BorderRadius.vertical(top: Radius.circular(20.r)),
                   border: Border.all(
-                    color: Theme.of(context)
-                        .primaryColor
-                        .withOpacity(0.8),
+                    color: Theme.of(context).primaryColor.withOpacity(0.8),
                     width: 3.w,
                   ),
                 ),
@@ -434,59 +426,36 @@ class _DetectPageState extends State<DetectPage> {
                       alignment: Alignment.centerRight,
                       child: GestureDetector(
                         onTap: () => Navigator.pop(context),
-                        child: Icon(
-                          Remix.close_line,
-                          size: 30.sp,
-                        ),
+                        child: Icon(Remix.close_line, size: 30.sp),
                       ),
                     ),
-
                     Text(
                       diagnosis.isEmpty
                           ? 'Unknown'
-                          : diagnosis[0].toUpperCase() +
-                              diagnosis.substring(1).toLowerCase(),
-                      style: TextStyle(
-                        fontSize: 26.sp,
-                        fontWeight: FontWeight.w900,
-                      ),
+                          : diagnosis[0].toUpperCase() + diagnosis.substring(1).toLowerCase(),
+                      style: TextStyle(fontSize: 26.sp, fontWeight: FontWeight.w900),
                     ),
-
                     SizedBox(height: 10.h),
-
                     Row(
                       children: [
                         Text(
-                          value.classDetection.isEmpty
-                              ? ''
-                              : 'Class: ',
-                          style: TextStyle(
-                            fontSize: 20.sp,
-                            fontWeight: FontWeight.w600,
-                          ),
+                          value.classDetection.isEmpty ? '' : 'Class: ',
+                          style: TextStyle(fontSize: 20.sp, fontWeight: FontWeight.w600),
                         ),
                         Expanded(
                           child: Text(
                             value.classDetection,
-                            style: TextStyle(
-                              fontSize: 20.sp,
-                              fontWeight: FontWeight.w800,
-                            ),
+                            style: TextStyle(fontSize: 20.sp, fontWeight: FontWeight.w800),
                           ),
                         ),
                       ],
                     ),
-
                     SizedBox(height: 10.h),
-
                     Expanded(
                       child: SingleChildScrollView(
                         child: Text(
                           value.details,
-                          style: TextStyle(
-                            fontSize: 18.sp,
-                            fontWeight: FontWeight.w600,
-                          ),
+                          style: TextStyle(fontSize: 18.sp, fontWeight: FontWeight.w600),
                         ),
                       ),
                     ),
@@ -500,32 +469,14 @@ class _DetectPageState extends State<DetectPage> {
     );
   }
 
-  // --------------------------------------------------
-  // TEXT STYLE
-  // --------------------------------------------------
-
   final textStyle = TextStyle(
-    fontFamily: GoogleFonts.poppins(
-      fontWeight: FontWeight.w700,
-    ).fontFamily,
+    fontFamily: GoogleFonts.poppins(fontWeight: FontWeight.w700).fontFamily,
   );
-
-  // --------------------------------------------------
-  // BUILD
-  // --------------------------------------------------
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      body: SafeArea(
-        child: body(context),
-      ),
-    );
+    return Scaffold(body: SafeArea(child: body(context)));
   }
-
-  // --------------------------------------------------
-  // PAGE UI
-  // --------------------------------------------------
 
   Widget body(BuildContext context) {
     return Padding(
@@ -535,33 +486,18 @@ class _DetectPageState extends State<DetectPage> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.center,
           children: [
-            // BACK BUTTON
             Row(
               children: [
                 AnimatedPress(
                   child: IconButton(
-                    onPressed: () {
-                      Navigator.pop(context);
-                    },
-                    icon: Icon(
-                      Remix.arrow_left_s_line,
-                      size: 26.sp,
-                    ),
+                    onPressed: () => Navigator.pop(context),
+                    icon: Icon(Remix.arrow_left_s_line, size: 26.sp),
                   ),
                 ),
-                Text(
-                  'back',
-                  style: TextStyle(
-                    fontSize: 20.sp,
-                    fontWeight: FontWeight.w500,
-                  ),
-                ),
+                Text('back', style: TextStyle(fontSize: 20.sp, fontWeight: FontWeight.w500)),
               ],
             ),
-
             SizedBox(height: 20.h),
-
-            // CROP IMAGE HEADER
             Stack(
               children: [
                 Container(
@@ -572,81 +508,45 @@ class _DetectPageState extends State<DetectPage> {
                   ),
                   child: Hero(
                     tag: widget.title,
-                    child: Image.asset(
-                      widget.imagePath,
-                      height: 175.h,
-                      width: 400.w,
-                      fit: BoxFit.contain,
-                    ),
+                    child: Image.asset(widget.imagePath,
+                        height: 175.h, width: 400.w, fit: BoxFit.contain),
                   ),
                 ),
-
                 Positioned(
                   top: 60.h,
                   left: 10.w,
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
-                        widget.title,
-                        style: textStyle.copyWith(
-                          fontSize: 34.sp,
-                          color: Colors.white,
-                        ),
-                      ),
-                      Text(
-                        'Identifier',
-                        style: TextStyle(
-                          fontSize: 24.sp,
-                          color: Colors.white,
-                          height: 0.6.h,
-                        ),
-                      ),
+                      Text(widget.title,
+                          style: textStyle.copyWith(fontSize: 34.sp, color: Colors.white)),
+                      Text('Identifier',
+                          style: TextStyle(fontSize: 24.sp, color: Colors.white, height: 0.6.h)),
                     ],
                   ),
                 ),
               ],
             ),
-
             SizedBox(height: 35.h),
-
-            // APP TITLE
             Text(
-              'Digifarmer',
+              'FarmAssist',
               textAlign: TextAlign.center,
-              style: Theme.of(context)
-                  .textTheme
-                  .displayMedium!
-                  .copyWith(
+              style: Theme.of(context).textTheme.displayMedium!.copyWith(
                     fontFamily: GoogleFonts.righteous().fontFamily,
                     fontSize: 34.sp,
                     fontWeight: FontWeight.bold,
                   ),
             ),
-
             SizedBox(height: 10.h),
-
-            Text(
-              'Supporting Farmers in',
-              textAlign: TextAlign.center,
-              style: textStyle.copyWith(
-                fontSize: 22.sp,
-              ),
-            ),
-
-            Text(
-              'Safeguarding their Crops Health',
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                fontSize: 18.sp,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-
+            Text('Supporting Farmers in',
+                textAlign: TextAlign.center, style: textStyle.copyWith(fontSize: 22.sp)),
+            Text('Safeguarding their Crops Health',
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 18.sp, fontWeight: FontWeight.w700)),
             SizedBox(height: 25.h),
 
-            // MODEL LOADING
-            if (!_isModelReady && _modelError == null)
+            // LOADING STATE - AB ATKEGA NAHI, 15 SEC BAAD ERROR DEGA
+            if (_isLoadingModel)
               Column(
                 children: [
                   const CircularProgressIndicator(),
@@ -655,18 +555,24 @@ class _DetectPageState extends State<DetectPage> {
                 ],
               ),
 
-            // MODEL ERROR
+            // ERROR STATE - RETRY BUTTON KE SAATH
             if (_modelError != null)
               Padding(
                 padding: EdgeInsets.symmetric(vertical: 10.h),
-                child: Text(
-                  'Model loading failed: $_modelError',
-                  style: const TextStyle(color: Colors.red),
-                  textAlign: TextAlign.center,
+                child: Column(
+                  children: [
+                    Text('Model loading failed: $_modelError',
+                        style: const TextStyle(color: Colors.red),
+                        textAlign: TextAlign.center),
+                    SizedBox(height: 8.h),
+                    ElevatedButton(
+                      onPressed: () => loadModel(),
+                      child: const Text('Retry Loading Model'),
+                    ),
+                  ],
                 ),
               ),
 
-            // DETECTION PROGRESS
             if (_isDetecting || _isPickingImage)
               Padding(
                 padding: EdgeInsets.symmetric(vertical: 10.h),
@@ -680,34 +586,24 @@ class _DetectPageState extends State<DetectPage> {
               ),
 
             SizedBox(height: 10.h),
-
-            // CAMERA BUTTON
             DetectButton(
               isSecondBtn: true,
-              onTap: (!_isModelReady ||
-                      _isDetecting ||
-                      _isPickingImage)
+              onTap: (!_isModelReady || _isDetecting || _isPickingImage)
                   ? () {}
                   : () => pickImage(true),
               title: 'Take picture',
               subTitle: 'of your plant',
               icon: Remix.camera_line,
             ),
-
             SizedBox(height: 15.h),
-
-            // GALLERY BUTTON
             DetectButton(
-              onTap: (!_isModelReady ||
-                      _isDetecting ||
-                      _isPickingImage)
+              onTap: (!_isModelReady || _isDetecting || _isPickingImage)
                   ? () {}
                   : () => pickImage(false),
               title: 'Import',
               subTitle: 'from your gallery',
               icon: Remix.gallery_view_2,
             ),
-
             SizedBox(height: 20.h),
           ],
         ),
